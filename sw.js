@@ -5,7 +5,7 @@
  *  ・靜態資源／CDN／字型：Stale-While-Revalidate
  *  ・更新網站內容時，請把 CACHE_VERSION 加 1，使用者會看到「立即更新」提示
  * ========================================================================= */
-const CACHE_VERSION = "v2.0.0";
+const CACHE_VERSION = "v2.1.0";
 const PRECACHE = `vocab3d-precache-${CACHE_VERSION}`;
 const RUNTIME = `vocab3d-runtime-${CACHE_VERSION}`;
 

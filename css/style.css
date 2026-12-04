@@ -5,6 +5,14 @@
  *  ・橫向手機（高度 ≤ 520px）：壓縮間距、對話框改貼頂端
  *  ・支援 iPhone 瀏海／Home Bar 安全區域 (safe-area-inset)
  * ========================================================================= */
+
+/* ---------- 字級（放大文字以利閱讀）----------
+ * Tailwind 字級與間距皆為 rem，改變根字級即可整體等比放大；
+ * 由頂部「AA」按鈕或鍵盤 A 切換：標準 100%／大 112.5%／特大 125% */
+html { font-size: 100%; }
+html[data-font="lg"] { font-size: 112.5%; }
+html[data-font="xl"] { font-size: 125%; }
+
 :root {
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -14,7 +22,7 @@
   --header-h: 60px;   /* 由 JS 依實際高度更新 */
   --dock-h: 150px;    /* 由 JS 依實際高度更新 */
   --hud-h: 56px;      /* 由 JS 依實際高度更新（手機抽屜高度） */
-  --hud-w: 430px;
+  --hud-w: min(28rem, 46vw);   /* 跟著字級一起放大 */
   --vh: 100vh;
   color-scheme: dark;
 }
@@ -78,7 +86,7 @@ button, [role="button"] { touch-action: manipulation; }
   transition: opacity .5s ease, visibility .5s ease;
 }
 #loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-.loader-card { text-align: center; color: #cbd5e1; font-size: 14px; padding: 24px; }
+.loader-card { text-align: center; color: #cbd5e1; font-size: 1.0625rem; line-height: 1.6; padding: 24px; }
 .loader-logo {
   width: 64px; height: 64px; margin: 0 auto 18px;
   border-radius: 18px;
@@ -126,7 +134,7 @@ button, [role="button"] { touch-action: manipulation; }
 
 /* ---------- 翻轉卡 ---------- */
 .flip-perspective { perspective: 1100px; }
-.prac-card { height: 14rem; }
+.prac-card { height: 16rem; }
 .flip-inner {
   position: relative;
   width: 100%;
@@ -178,6 +186,7 @@ button, [role="button"] { touch-action: manipulation; }
   transition: opacity .25s ease, transform .25s ease;
 }
 #toast-box.show { opacity: 1; transform: translate(-50%, 0); }
+#toast-box > div { width: max-content; max-width: calc(100vw - 24px); }
 #toast-box.show.has-action { pointer-events: auto; }
 
 /* =========================================================================
@@ -221,29 +230,29 @@ body.hud-collapsed #hud-head { border-radius: 1rem; }
   gap: .5rem;
   left: calc(var(--safe-l) + var(--edge));
   bottom: calc(var(--safe-b) + var(--edge));
-  width: min(28rem, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
+  width: min(30rem, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
   transition: opacity .25s ease, transform .25s ease, visibility .25s;
 }
-body.hud-collapsed #dock { width: min(28rem, calc(100vw - var(--edge) * 2 - var(--safe-l) - var(--safe-r))); }
+body.hud-collapsed #dock { width: min(30rem, calc(100vw - var(--edge) * 2 - var(--safe-l) - var(--safe-r))); }
 
 #character-dialog {
   position: fixed;
   z-index: 30;
   left: calc(var(--safe-l) + var(--edge));
   bottom: calc(var(--safe-b) + var(--dock-h) + var(--edge) * 2);
-  width: min(410px, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
+  width: min(27rem, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
   max-height: calc(var(--vh) - var(--header-h) - var(--dock-h) - var(--safe-t) - var(--safe-b) - 48px);
   overflow-y: auto;
 }
-body.hud-collapsed #character-dialog { width: min(410px, calc(100vw - var(--edge) * 2)); }
+body.hud-collapsed #character-dialog { width: min(27rem, calc(100vw - var(--edge) * 2)); }
 
 /* 平板 */
 @media (min-width: 768px) and (max-width: 1023px) {
-  :root { --hud-w: 360px; }
+  :root { --hud-w: min(24rem, 50vw); }
 }
 /* 大螢幕 */
 @media (min-width: 1440px) {
-  :root { --hud-w: 460px; }
+  :root { --hud-w: min(31rem, 40vw); }
 }
 
 /* =========================================================================
@@ -312,7 +321,13 @@ body.hud-collapsed #character-dialog { width: min(410px, calc(100vw - var(--edge
     max-height: calc(var(--vh) - var(--safe-t) - var(--header-h) - var(--hud-h) - 32px);
   }
 
-  .prac-card { height: 13rem; }
+  .prac-card { height: 15rem; }
+
+  /* 底部抽屜分頁：縮小內距、隱藏圖示與「收合」文字，確保三個分頁完整顯示 */
+  .tab-btn { padding-left: .25rem; padding-right: .25rem; font-size: .9375rem; }
+  .tab-btn > span[aria-hidden="true"] { display: none; }
+  #btn-hud-collapse { padding-left: .75rem; padding-right: .75rem; }
+  .collapse-text { display: none; }
 }
 
 /* =========================================================================
@@ -329,7 +344,13 @@ body.hud-collapsed #character-dialog { width: min(410px, calc(100vw - var(--edge
     padding: 12px;
   }
   .dock-presets { padding: 6px; gap: 4px; }
-  .prac-card { height: 11.5rem; }
+  .prac-card { height: 12.5rem; }
+}
+
+/* 手機：放大幅度略收斂，避免版面過擠（大 106.25%／特大 112.5%） */
+@media (max-width: 480px) {
+  html[data-font="lg"] { font-size: 106.25%; }
+  html[data-font="xl"] { font-size: 112.5%; }
 }
 
 /* ---------- 減少動態效果 ---------- */

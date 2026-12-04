@@ -33,6 +33,10 @@
   <!-- Styles: 預先編譯的 Tailwind（免執行期 JIT）＋ 自訂樣式 -->
   <link rel="stylesheet" href="css/tailwind.css" />
   <link rel="stylesheet" href="css/style.css" />
+  <!-- 先套用上次選擇的字級，避免畫面閃動 -->
+  <script>
+    try { document.documentElement.setAttribute("data-font", JSON.parse(localStorage.getItem("vocab3d_font_level")) || "md"); } catch (e) {}
+  </script>
 
   <!-- Scripts (defer：不阻塞首次繪製；Tone.js 於閒置時延遲載入) -->
   <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -62,7 +66,7 @@
 
   <!-- 提示訊息 -->
   <div id="toast-box" role="status" aria-live="polite">
-    <div class="px-4 py-2 rounded-full bg-sky-600/95 text-white text-xs sm:text-sm font-semibold shadow-lg border border-sky-300/40 backdrop-blur-md flex items-center gap-2">
+    <div class="px-4 py-2 rounded-2xl bg-sky-600/95 text-white text-sm font-semibold shadow-lg border border-sky-300/40 backdrop-blur-md flex items-center gap-2">
       <span id="toast-text">提示訊息</span>
       <button id="toast-action" type="button" hidden class="px-2.5 py-1 rounded-full bg-white text-sky-700 text-xs font-extrabold"></button>
     </div>
@@ -77,7 +81,7 @@
           <span class="md:hidden">3D 英文單字卡</span>
           <span class="hidden md:inline">3D 英文單字卡沉浸式學習園區</span>
         </h1>
-        <div class="flex items-center gap-2 text-[11px] text-slate-300">
+        <div class="flex items-center gap-2 text-2xs text-slate-300">
           <span class="truncate hidden lg:inline">Urban & Heritage Vocab Academy</span>
           <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-semibold whitespace-nowrap">
             熟練度 <span id="mastery-count">0</span> / <span id="total-count">24</span>
@@ -90,6 +94,12 @@
       <button id="btn-install" type="button" hidden onclick="promptInstall()" title="安裝為 App（可離線使用）"
         class="glass-panel hover:bg-slate-800/90 text-xs font-semibold px-2.5 py-2 rounded-xl flex items-center gap-1.5 text-emerald-300 border border-emerald-400/30 transition">
         <span aria-hidden="true">📲</span><span class="hidden lg:inline">安裝 App</span><span class="sr-only lg:hidden">安裝 App</span>
+      </button>
+
+      <button id="btn-font-size" type="button" onclick="cycleFontSize()" title="切換文字大小：標準／大／特大（鍵盤 A）" aria-label="文字大小（點擊切換）"
+        class="glass-panel hover:bg-slate-800/90 text-xs font-semibold px-2.5 py-2 rounded-xl flex items-center gap-1.5 text-violet-200 border border-violet-400/30 transition">
+        <span aria-hidden="true" class="font-extrabold">A<span class="text-2xs align-top">A</span></span>
+        <span id="font-level-label" class="hidden sm:inline">標準</span>
       </button>
 
       <button id="btn-speech-rate" type="button" onclick="toggleSpeechRate()" title="切換英語發音語速"
@@ -126,7 +136,7 @@
         <div class="flex items-center gap-2 min-w-0">
           <span id="hud-word-num" class="px-2 py-0.5 rounded-lg bg-sky-500/30 text-sky-300 font-bold text-xs shrink-0">#1</span>
           <button type="button" onclick="speakWordById(state.activeWordId, null, this)" class="text-left group flex items-center gap-1.5 min-w-0" title="播放發音（鍵盤 S）">
-            <span id="hud-word-en" class="text-base md:text-lg font-extrabold text-white group-hover:text-sky-300 transition truncate">progress</span>
+            <span id="hud-word-en" class="text-lg md:text-xl font-extrabold text-white group-hover:text-sky-300 transition truncate">progress</span>
             <span class="w-7 h-7 rounded-full bg-sky-500/25 group-hover:bg-sky-500 text-sky-200 group-hover:text-white flex items-center justify-center text-xs shrink-0 transition" aria-hidden="true">🔊</span>
           </button>
           <span id="hud-word-ipa" class="text-xs text-slate-400 hidden sm:inline shrink-0 font-mono">/ˈprɑːɡres/</span>
@@ -140,14 +150,14 @@
         </div>
       </div>
       <div class="mt-1 flex items-center justify-between gap-2 text-xs">
-        <span id="hud-word-zh" class="text-amber-300 font-medium truncate">n. 進步、進展；v. 進步、前進</span>
-        <button type="button" onclick="speakSentenceById(state.activeWordId, 0, this)" class="text-[11px] text-sky-300 hover:text-sky-200 underline shrink-0 flex items-center gap-1">🔊 聽例句</button>
+        <span id="hud-word-zh" class="text-amber-300 font-semibold text-sm truncate">n. 進步、進展；v. 進步、前進</span>
+        <button type="button" onclick="speakSentenceById(state.activeWordId, 0, this)" class="text-2xs text-sky-300 hover:text-sky-200 underline shrink-0 flex items-center gap-1">🔊 聽例句</button>
       </div>
     </div>
 
     <div class="dock-presets glass-panel rounded-2xl p-2 pointer-events-auto flex flex-col gap-1.5">
       <div class="flex items-center gap-1 overflow-x-auto custom-scroll pb-0.5" role="group" aria-label="視角">
-        <span class="text-[10px] font-bold text-slate-400 px-1 shrink-0">視角</span>
+        <span class="text-2xs font-bold text-slate-400 px-1 shrink-0">視角</span>
         <button type="button" onclick="focusZone('overview')" class="chip">全景總覽</button>
         <button type="button" onclick="focusZone('carousel')" class="chip">🃏 單字卡轉盤</button>
         <button type="button" onclick="focusZone('heritage')" class="chip">🏛️ 古蹟保存區</button>
@@ -155,7 +165,7 @@
         <button type="button" onclick="focusZone('mission')" class="chip">📡 指揮塔</button>
       </div>
       <div class="flex items-center gap-1 overflow-x-auto custom-scroll" role="group" aria-label="人物">
-        <span class="text-[10px] font-bold text-slate-400 px-1 shrink-0">人物</span>
+        <span class="text-2xs font-bold text-slate-400 px-1 shrink-0">人物</span>
         <button type="button" onclick="interactWithCharacter('chen')" class="chip chip-indigo">👩‍🏫 陳老師</button>
         <button type="button" onclick="interactWithCharacter('leo')" class="chip chip-sky">👷‍♂️ 阿哲</button>
         <button type="button" onclick="interactWithCharacter('maya')" class="chip chip-amber">👩‍🔬 小雅</button>
@@ -172,9 +182,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 id="char-name" class="font-bold text-sm md:text-base text-white">陳老師 Ms. Chen</h3>
-            <span id="char-role" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">英文與文化導覽教師</span>
+            <span id="char-role" class="text-2xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">英文與文化導覽教師</span>
           </div>
-          <p id="char-zone-tag" class="text-[11px] text-slate-400 mt-0.5">駐點：中央 3D 單字卡舞台</p>
+          <p id="char-zone-tag" class="text-2xs text-slate-400 mt-0.5">駐點：中央 3D 單字卡舞台</p>
         </div>
       </div>
       <button type="button" onclick="closeCharacterDialog()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-bold flex items-center justify-center transition shrink-0" aria-label="關閉對話（Esc）">✕</button>
@@ -182,10 +192,10 @@
 
     <div class="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-700/70">
       <div class="flex items-start justify-between gap-2">
-        <p id="char-line-en" class="text-xs md:text-sm font-semibold text-sky-200 leading-relaxed select-text"></p>
+        <p id="char-line-en" class="text-sm md:text-base font-semibold text-sky-200 leading-relaxed select-text"></p>
         <button id="char-speak-btn" type="button" onclick="speakCharacterLine()" class="w-8 h-8 rounded-full bg-sky-500 hover:bg-sky-400 text-white flex items-center justify-center text-sm shrink-0 shadow transition" title="朗讀角色對話" aria-label="朗讀角色對話">🔊</button>
       </div>
-      <p id="char-line-zh" class="text-xs text-slate-300 mt-1.5 select-text"></p>
+      <p id="char-line-zh" class="text-sm text-slate-300 mt-1.5 select-text"></p>
     </div>
 
     <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -210,7 +220,7 @@
       </div>
       <button type="button" onclick="toggleHudCollapse()" id="btn-hud-collapse" aria-expanded="true" aria-controls="hud-body" title="收合/展開學習面板（方便操作 3D 場景）"
         class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0 border border-slate-600/60 transition whitespace-nowrap">
-        <span id="collapse-icon">▼ 收合</span>
+        <span id="collapse-icon" aria-hidden="true">▼</span> <span id="collapse-text" class="collapse-text">收合</span>
       </button>
     </div>
 
@@ -246,7 +256,7 @@
         <div id="practice-flashcard-view" class="space-y-3">
           <div class="flex items-center justify-between text-xs text-slate-300">
             <span>演練進度：<strong id="prac-progress-label" class="text-sky-300">第 1 / 24 張</strong></span>
-            <button type="button" onclick="shufflePracticeQueue()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 font-semibold">🔀 隨機洗牌</button>
+            <button type="button" onclick="shufflePracticeQueue()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-2xs text-amber-300 font-semibold">🔀 隨機洗牌</button>
           </div>
 
           <div class="flip-perspective prac-card w-full cursor-pointer" onclick="flipPracticeCard()" role="button" tabindex="0" aria-label="翻轉練習卡"
@@ -255,34 +265,34 @@
               <div class="flip-face bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 border-2 border-sky-400/40 p-4 flex flex-col justify-between shadow-xl">
                 <div class="flex items-center justify-between">
                   <span id="prac-front-num" class="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold">#1</span>
-                  <span id="prac-mastery-badge" class="px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-[11px]">待熟練</span>
+                  <span id="prac-mastery-badge" class="px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-2xs">待熟練</span>
                 </div>
                 <div class="text-center my-auto">
                   <div class="flex items-center justify-center gap-2">
-                    <h3 id="prac-front-word" class="text-3xl font-extrabold text-white tracking-wide break-all">progress</h3>
+                    <h3 id="prac-front-word" class="text-4xl font-extrabold text-white tracking-wide break-all">progress</h3>
                     <button type="button" onclick="event.stopPropagation(); speakWordById(getCurrentPracticeWord().id, null, this)" aria-label="播放單字發音"
                       class="w-9 h-9 rounded-full bg-sky-500 hover:bg-sky-400 text-white flex items-center justify-center text-base shadow-md transition shrink-0">🔊</button>
                   </div>
-                  <p id="prac-front-ipa" class="text-sm text-sky-300 mt-1 font-mono">/ˈprɑːɡres/</p>
+                  <p id="prac-front-ipa" class="text-base text-sky-300 mt-1 font-mono">/ˈprɑːɡres/</p>
                 </div>
-                <p class="text-center text-[11px] text-slate-400">👆 點擊卡片翻面查看字義與例句（同步翻轉 3D 主卡）</p>
+                <p class="text-center text-2xs text-slate-400">👆 點擊卡片翻面查看字義與例句（同步翻轉 3D 主卡）</p>
               </div>
 
               <div class="flip-face flip-back bg-gradient-to-br from-indigo-950 via-slate-900 to-emerald-950 border-2 border-emerald-400/40 p-4 flex flex-col justify-between shadow-xl overflow-y-auto custom-scroll">
                 <div>
                   <div class="flex items-center justify-between gap-2">
-                    <span id="prac-back-word" class="text-base font-extrabold text-white">progress</span>
+                    <span id="prac-back-word" class="text-lg font-extrabold text-white">progress</span>
                     <button type="button" onclick="event.stopPropagation(); speakWordById(getCurrentPracticeWord().id, null, this)" class="px-2 py-0.5 rounded-lg bg-sky-500/30 text-sky-200 text-xs shrink-0">🔊 單字</button>
                   </div>
-                  <p id="prac-back-zh" class="text-base font-bold text-amber-300 mt-1"></p>
-                  <p id="prac-back-tip" class="text-[11px] text-emerald-300 mt-1"></p>
+                  <p id="prac-back-zh" class="text-lg font-bold text-amber-300 mt-1"></p>
+                  <p id="prac-back-tip" class="text-2xs text-emerald-300 mt-1"></p>
                 </div>
                 <div class="mt-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-700/70 space-y-1">
                   <div class="flex items-start justify-between gap-1.5">
-                    <p id="prac-back-ex-en" class="text-xs text-slate-100 leading-snug font-medium"></p>
+                    <p id="prac-back-ex-en" class="text-sm text-slate-100 leading-snug font-medium"></p>
                     <button type="button" onclick="event.stopPropagation(); speakSentenceById(getCurrentPracticeWord().id, 0, this)" aria-label="朗讀例句" class="w-7 h-7 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs flex items-center justify-center shrink-0">🔊</button>
                   </div>
-                  <p id="prac-back-ex-zh" class="text-[11px] text-slate-400"></p>
+                  <p id="prac-back-ex-zh" class="text-2xs text-slate-400"></p>
                 </div>
               </div>
             </div>
@@ -312,10 +322,10 @@
             </div>
 
             <div class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700">
-              <p class="text-[11px] text-slate-400">中文釋義與詞性：</p>
-              <p id="spell-zh-hint" class="text-sm font-bold text-amber-300 mt-0.5"></p>
+              <p class="text-2xs text-slate-400">中文釋義與詞性：</p>
+              <p id="spell-zh-hint" class="text-base font-bold text-amber-300 mt-0.5"></p>
               <div class="mt-2 pt-2 border-t border-slate-700/70 flex items-start justify-between gap-2">
-                <p id="spell-cloze-en" class="text-xs text-slate-200 leading-relaxed"></p>
+                <p id="spell-cloze-en" class="text-sm text-slate-200 leading-relaxed"></p>
                 <button type="button" onclick="speakSentenceById(state.spellingWordId, 0, this)" class="w-7 h-7 rounded-full bg-sky-600/80 hover:bg-sky-500 text-white text-xs flex items-center justify-center shrink-0" title="朗讀完整例句" aria-label="朗讀完整例句">🔊</button>
               </div>
             </div>
@@ -328,8 +338,8 @@
                 <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow shrink-0">送出</button>
               </div>
               <div class="flex items-center justify-between">
-                <button type="button" onclick="showSpellingLetterHint()" class="text-[11px] text-sky-300 hover:underline">💡 提示首尾字母</button>
-                <button type="button" onclick="nextSpellingWord()" class="text-[11px] text-slate-300 hover:text-white">⏭️ 跳過換一題</button>
+                <button type="button" onclick="showSpellingLetterHint()" class="text-2xs text-sky-300 hover:underline">💡 提示首尾字母</button>
+                <button type="button" onclick="nextSpellingWord()" class="text-2xs text-slate-300 hover:text-white">⏭️ 跳過換一題</button>
               </div>
               <div id="spell-feedback" class="hidden p-2.5 rounded-xl text-xs font-semibold" aria-live="polite"></div>
             </form>
@@ -349,7 +359,7 @@
             <button type="button" onclick="startQuiz(10)" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow transition">⚡ 10 題精華測驗</button>
             <button type="button" id="btn-quiz-all" onclick="startQuiz(VOCAB_DATA.length)" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow transition">🎯 全範圍總測驗</button>
           </div>
-          <p id="quiz-best" class="text-[11px] text-slate-400"></p>
+          <p id="quiz-best" class="text-2xs text-slate-400"></p>
         </div>
 
         <div id="quiz-active-view" class="hidden space-y-3">
@@ -366,13 +376,13 @@
 
           <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <span id="quiz-type-badge" class="px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-300 text-[11px] font-bold">字義配對</span>
+              <span id="quiz-type-badge" class="px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-300 text-2xs font-bold">字義配對</span>
               <button type="button" id="quiz-audio-btn" onclick="speakCurrentQuizPrompt(this)" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1">
                 <span aria-hidden="true">🔊</span><span>播放題目</span>
               </button>
             </div>
-            <p id="quiz-prompt-main" class="text-sm md:text-base font-bold text-white leading-snug"></p>
-            <p id="quiz-prompt-sub" class="text-xs text-slate-400"></p>
+            <p id="quiz-prompt-main" class="text-base md:text-lg font-bold text-white leading-snug"></p>
+            <p id="quiz-prompt-sub" class="text-sm text-slate-400"></p>
           </div>
 
           <div id="quiz-options" class="space-y-2"></div>
@@ -400,8 +410,8 @@
         </div>
       </section>
 
-      <p class="mt-4 text-center text-[10px] text-slate-500 hidden md:block">
-        快捷鍵：← → 換字 ・ F 翻卡 ・ S 發音 ・ 0 全景 ・ Esc 關閉對話
+      <p class="mt-4 text-center text-2xs text-slate-400 hidden md:block">
+        快捷鍵：← → 換字 ・ F 翻卡 ・ S 發音 ・ A 字級 ・ 0 全景 ・ Esc 關閉對話
       </p>
     </div>
   </aside>

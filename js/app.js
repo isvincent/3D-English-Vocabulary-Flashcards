@@ -305,6 +305,32 @@ function updateSpeechRateLabel() {
   $("speech-rate-label").textContent = state.speechRate === 1.0 ? "1.0x" : "0.75x 🐢";
 }
 
+// ---------- 字級（放大文字以利閱讀）：標準 → 大 → 特大 ----------
+const FONT_LEVELS = [
+  { key: "md", label: "標準", scale: "100%" },
+  { key: "lg", label: "大", scale: "112.5%" },
+  { key: "xl", label: "特大", scale: "125%" }
+];
+const FONT_STORE_KEY = "vocab3d_font_level";
+
+function applyFontLevel(key, silent = false) {
+  const level = FONT_LEVELS.find((l) => l.key === key) || FONT_LEVELS[0];
+  document.documentElement.setAttribute("data-font", level.key);
+  const label = $("font-level-label");
+  if (label) label.textContent = level.label;
+  const btn = $("btn-font-size");
+  if (btn) btn.setAttribute("aria-label", `文字大小：${level.label}（點擊切換）`);
+  store.set(FONT_STORE_KEY, level.key);
+  if (!silent) showToast(`🔠 文字大小：${level.label}（${level.scale}）`);
+}
+
+function cycleFontSize() {
+  const cur = document.documentElement.getAttribute("data-font") || "md";
+  const idx = FONT_LEVELS.findIndex((l) => l.key === cur);
+  applyFontLevel(FONT_LEVELS[(idx + 1) % FONT_LEVELS.length].key);
+  playSfx("select");
+}
+
 function toggleSpeechRate() {
   state.speechRate = state.speechRate === 1.0 ? 0.75 : 1.0;
   updateSpeechRateLabel();
@@ -362,6 +388,48 @@ const camCtrl = {
   maxPhi: 1.46
 };
 
+/**
+ * 設定 Canvas 字型並自動縮小到不超過 maxWidth（放大字級後長單字也不會超出卡片）
+ * @returns 實際使用的字級 px
+ */
+function fitFont(ctx, text, weight, size, family, maxWidth, minSize = 10) {
+  let px = size;
+  ctx.font = `${weight} ${px}px ${family}`;
+  while (px > minSize && ctx.measureText(text).width > maxWidth) {
+    px -= 2;
+    ctx.font = `${weight} ${px}px ${family}`;
+  }
+  return px;
+}
+
+/** 依寬度斷行，最多 maxLines 行，超出時以「…」結尾 */
+function wrapLines(ctx, text, maxWidth, maxLines) {
+  const words = text.split(" ");
+  const lines = [];
+  let line = "";
+  for (const wd of words) {
+    const test = line ? `${line} ${wd}` : wd;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = wd;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    let last = kept[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    kept[maxLines - 1] = `${last.trim()}…`;
+    return kept;
+  }
+  return lines;
+}
+
+const FONT_EN = "Inter, 'Noto Sans TC', sans-serif";
+const FONT_ZH = "'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+
 function createCardFrontTexture(item, isHero = false) {
   const canvas = document.createElement("canvas");
   canvas.width = isHero ? 1024 : 512;
@@ -384,27 +452,30 @@ function createCardFrontTexture(item, isHero = false) {
 
   // Top badge
   ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
-  ctx.fillRect(28, 28, isHero ? 170 : 96, isHero ? 56 : 32);
+  ctx.fillRect(28, 28, isHero ? 250 : 138, isHero ? 66 : 40);
   ctx.fillStyle = "#7dd3fc";
-  ctx.font = `bold ${isHero ? 32 : 18}px Inter, sans-serif`;
+  ctx.font = `bold ${isHero ? 38 : 22}px ${FONT_EN}`;
   ctx.textAlign = "left";
-  ctx.fillText(`#${item.id}  UNIT ${item.unit}`, 42, isHero ? 66 : 50);
+  ctx.fillText(`#${item.id}  UNIT ${item.unit}`, 42, isHero ? 73 : 56);
 
-  // Main English Word
+  const pad = isHero ? 80 : 44;
+
+  // Main English Word（放大，過長時自動縮小）
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
-  ctx.font = `800 ${isHero ? 108 : 54}px Inter, sans-serif`;
-  ctx.fillText(item.word, w / 2, h * 0.52);
+  fitFont(ctx, item.word, 800, isHero ? 132 : 68, FONT_EN, w - pad * 2);
+  ctx.fillText(item.word, w / 2, h * 0.53);
 
   // IPA Phonetic
-  ctx.fillStyle = "#38bdf8";
-  ctx.font = `500 ${isHero ? 44 : 24}px Inter, sans-serif`;
-  ctx.fillText(item.ipa, w / 2, h * 0.68);
+  ctx.fillStyle = "#7dd3fc";
+  fitFont(ctx, item.ipa, 500, isHero ? 54 : 30, FONT_EN, w - pad * 2);
+  ctx.fillText(item.ipa, w / 2, h * 0.71);
 
   // Footer prompt
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = `600 ${isHero ? 26 : 15}px 'Noto Sans TC', sans-serif`;
-  ctx.fillText("🔊 點擊發音 / 翻面查看釋義", w / 2, h - (isHero ? 36 : 20));
+  const footer = "🔊 點擊發音 / 翻面查看釋義";
+  ctx.fillStyle = "#cbd5e1";
+  fitFont(ctx, footer, 600, isHero ? 32 : 19, FONT_ZH, w - pad * 2);
+  ctx.fillText(footer, w / 2, h - (isHero ? 40 : 24));
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
@@ -429,34 +500,27 @@ function createCardBackTexture(item, isHero = false) {
   ctx.lineWidth = isHero ? 14 : 8;
   ctx.strokeRect(12, 12, w - 24, h - 24);
 
+  const pad = isHero ? 70 : 38;
+  const maxW = w - pad * 2;
+
   // Word header
   ctx.fillStyle = "#a7f3d0";
-  ctx.font = `bold ${isHero ? 38 : 22}px Inter, sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText(`#${item.id}  ${item.word}  ${item.ipa}`, w / 2, isHero ? 88 : 48);
+  const header = `#${item.id}  ${item.word}  ${item.ipa}`;
+  fitFont(ctx, header, "bold", isHero ? 46 : 26, FONT_EN, maxW);
+  ctx.fillText(header, w / 2, isHero ? 98 : 56);
 
-  // Chinese Definition
+  // Chinese Definition（放大，過長時自動縮小）
   ctx.fillStyle = "#fcd34d";
-  ctx.font = `700 ${isHero ? 50 : 26}px 'Noto Sans TC', sans-serif`;
-  ctx.fillText(item.zh, w / 2, h * 0.44);
+  fitFont(ctx, item.zh, 700, isHero ? 62 : 34, FONT_ZH, maxW);
+  ctx.fillText(item.zh, w / 2, h * 0.45);
 
-  // Example sentence wrapped
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = `500 ${isHero ? 30 : 16}px Inter, sans-serif`;
-  const words = item.sentences[0].en.split(" ");
-  let line = "", lines = [];
-  for (const wd of words) {
-    const test = line + wd + " ";
-    if (ctx.measureText(test).width > w - (isHero ? 120 : 60)) {
-      lines.push(line.trim());
-      line = wd + " ";
-    } else {
-      line = test;
-    }
-  }
-  lines.push(line.trim());
-  lines.slice(0, 2).forEach((ln, idx) => {
-    ctx.fillText(ln, w / 2, h * 0.65 + idx * (isHero ? 42 : 22));
+  // Example sentence wrapped（最多 2 行）
+  ctx.fillStyle = "#f1f5f9";
+  ctx.font = `500 ${isHero ? 38 : 21}px ${FONT_EN}`;
+  const lineH = isHero ? 50 : 28;
+  wrapLines(ctx, item.sentences[0].en, maxW, 2).forEach((ln, idx) => {
+    ctx.fillText(ln, w / 2, h * 0.64 + idx * lineH);
   });
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -492,34 +556,38 @@ function updateMainBillboard() {
 
   // Top bar
   ctx.fillStyle = "#38bdf8";
-  ctx.font = "bold 28px Inter, sans-serif";
+  ctx.font = `bold 32px ${FONT_EN}`;
   ctx.textAlign = "left";
-  ctx.fillText(`ACTIVE VOCABULARY #${item.id} / ${TOTAL_WORDS}`, 40, 58);
+  ctx.fillText(`ACTIVE VOCABULARY #${item.id} / ${TOTAL_WORDS}`, 40, 60);
 
   const isMastered = state.masteredIds.has(item.id);
   ctx.fillStyle = isMastered ? "#10b981" : "#f59e0b";
   ctx.textAlign = "right";
-  ctx.fillText(isMastered ? "★ MASTERED" : "● LEARNING", w - 40, 58);
+  ctx.fillText(isMastered ? "★ MASTERED" : "● LEARNING", w - 40, 60);
 
-  // Word & IPA
+  // Word & IPA（同一行：單字放大，音標接在後面）
+  const maxW = w - 80;
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "left";
-  ctx.font = "800 84px Inter, sans-serif";
-  ctx.fillText(item.word, 40, 152);
+  fitFont(ctx, item.word, 800, 100, FONT_EN, maxW * 0.62);
+  ctx.fillText(item.word, 40, 158);
+  const wordW = ctx.measureText(item.word).width;
 
   ctx.fillStyle = "#7dd3fc";
-  ctx.font = "500 36px Inter, sans-serif";
-  ctx.fillText(item.ipa, 40, 204);
+  fitFont(ctx, item.ipa, 500, 44, FONT_EN, maxW - wordW - 28);
+  ctx.fillText(item.ipa, 40 + wordW + 28, 156);
 
   // Chinese meaning
   ctx.fillStyle = "#fcd34d";
-  ctx.font = "bold 40px 'Noto Sans TC', sans-serif";
-  ctx.fillText(item.zh, 40, 268);
+  fitFont(ctx, item.zh, "bold", 52, FONT_ZH, maxW);
+  ctx.fillText(item.zh, 40, 238);
 
-  // Sentence
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "500 26px Inter, sans-serif";
-  ctx.fillText(`Ex: ${item.sentences[0].en}`, 40, 326);
+  // Sentence（最多 2 行）
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = `500 32px ${FONT_EN}`;
+  wrapLines(ctx, `Ex: ${item.sentences[0].en}`, maxW, 2).forEach((ln, idx) => {
+    ctx.fillText(ln, 40, 298 + idx * 40);
+  });
 
   billboardTex.needsUpdate = true;
 }
@@ -536,9 +604,9 @@ function updateTelemetryScreen(time = 0) {
   ctx.strokeRect(10, 10, w - 20, h - 20);
 
   ctx.fillStyle = "#38bdf8";
-  ctx.font = "bold 26px Inter, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("URBAN & HERITAGE TELEMETRY", 28, 48);
+  fitFont(ctx, "URBAN & HERITAGE TELEMETRY", "bold", 32, FONT_EN, w - 56);
+  ctx.fillText("URBAN & HERITAGE TELEMETRY", 28, 52);
 
   const masteryPct = Math.round((state.masteredIds.size / TOTAL_WORDS) * 100);
   const metrics = [
@@ -550,7 +618,7 @@ function updateTelemetryScreen(time = 0) {
   metrics.forEach((m, i) => {
     const y = 96 + i * 74;
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "bold 20px Inter, sans-serif";
+    fitFont(ctx, `${m.label}: ${m.val}`, "bold", 25, FONT_EN, w - 56);
     ctx.fillText(`${m.label}: ${m.val}`, 28, y);
 
     ctx.fillStyle = "#1e293b";
@@ -574,18 +642,18 @@ function updateMissionScreen(time = 0) {
   ctx.strokeRect(10, 10, w - 20, h - 20);
 
   ctx.fillStyle = "#34d399";
-  ctx.font = "bold 26px Inter, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("MISSION & FLOODGATE MONITOR", 28, 48);
+  fitFont(ctx, "MISSION & FLOODGATE MONITOR", "bold", 32, FONT_EN, w - 56);
+  ctx.fillText("MISSION & FLOODGATE MONITOR", 28, 52);
 
   const level = (2.1 + Math.sin(time * 1.4) * 0.25).toFixed(2);
   ctx.fillStyle = "#fde047";
-  ctx.font = "bold 24px Inter, sans-serif";
-  ctx.fillText(`CANAL WATER LEVEL: ${level} m (SAFE)`, 28, 98);
+  fitFont(ctx, `CANAL WATER LEVEL: ${level} m (SAFE)`, "bold", 28, FONT_EN, w - 56);
+  ctx.fillText(`CANAL WATER LEVEL: ${level} m (SAFE)`, 28, 104);
 
   ctx.fillStyle = "#a7f3d0";
-  ctx.font = "20px Inter, sans-serif";
-  ctx.fillText("CAMPAIGN STATUS: ACTIVE (92% RESIDENTS)", 28, 142);
+  fitFont(ctx, "CAMPAIGN STATUS: ACTIVE (92% RESIDENTS)", 500, 24, FONT_EN, w - 56);
+  ctx.fillText("CAMPAIGN STATUS: ACTIVE (92% RESIDENTS)", 28, 148);
 
   // Animated waveform
   ctx.strokeStyle = "#38bdf8";
@@ -1568,7 +1636,7 @@ function renderCharacterDialog() {
   $("char-related-words").innerHTML = char.wordIds.map((wid) => {
     const w = getWordById(wid);
     return `<button type="button" onclick="selectActiveWord(${wid}, true, { scrollList: true }); speakWordById(${wid}, null, this)"
-      class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-white text-[11px] font-semibold border border-sky-400/30 transition">
+      class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-200 hover:text-white text-2xs font-semibold border border-sky-400/30 transition">
       #${wid} ${escapeHTML(w.word)} 🔊
     </button>`;
   }).join("");
@@ -1602,7 +1670,7 @@ function setupFloatingLabels() {
   const container = $("floating-labels");
   container.innerHTML = Object.values(CHARACTERS_DATA).map((c) => `
     <button type="button" id="label-${c.id}" onclick="interactWithCharacter('${c.id}')" aria-label="與${escapeHTML(c.name)}對話"
-      class="char-badge px-2.5 py-1 rounded-full glass-panel border border-amber-300/40 text-[11px] font-bold text-white shadow-lg flex items-center gap-1">
+      class="char-badge px-2.5 py-1 rounded-full glass-panel border border-amber-300/40 text-xs font-bold text-white shadow-lg flex items-center gap-1">
       <span aria-hidden="true">${c.avatar}</span>
       <span>${escapeHTML(c.name.split(" ")[0])}</span>
     </button>
@@ -1644,7 +1712,8 @@ function updateFloatingLabels() {
 function setHudCollapsed(collapsed) {
   state.hudCollapsed = collapsed;
   document.body.classList.toggle("hud-collapsed", collapsed);
-  $("collapse-icon").textContent = collapsed ? "▲ 展開" : "▼ 收合";
+  $("collapse-icon").textContent = collapsed ? "▲" : "▼";
+  $("collapse-text").textContent = collapsed ? "展開" : "收合";
   $("btn-hud-collapse").setAttribute("aria-expanded", String(!collapsed));
 }
 
@@ -1721,32 +1790,32 @@ function renderTeachList() {
       <article class="glass-card rounded-2xl p-3 space-y-2 ${active ? "is-active" : ""}" data-word-card="${item.id}">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap min-w-0">
-            <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-[11px] font-extrabold">#${item.id}</span>
+            <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-2xs font-extrabold">#${item.id}</span>
             <button type="button" onclick="selectActiveWord(${item.id}, true); speakWordById(${item.id}, null, this)"
-              class="text-base font-extrabold text-white hover:text-sky-300 flex items-center gap-1.5 transition">
+              class="text-lg font-extrabold text-white hover:text-sky-300 flex items-center gap-1.5 transition">
               <span>${item.word}</span>
               <span class="w-6 h-6 rounded-full bg-sky-500/25 hover:bg-sky-500 text-sky-200 hover:text-white flex items-center justify-center text-xs" aria-hidden="true">🔊</span>
             </button>
-            <span class="text-xs text-slate-400 font-mono">${item.ipa}</span>
+            <span class="text-sm text-slate-300 font-mono">${item.ipa}</span>
           </div>
           <button type="button" onclick="toggleWordMastery(${item.id})" aria-pressed="${mastered}"
-            class="px-2 py-1 rounded-full text-[10px] font-bold border transition shrink-0 ${mastered ? "bg-emerald-500/25 text-emerald-300 border-emerald-400/40" : "bg-slate-800 text-slate-400 border-slate-600 hover:text-white"}">
+            class="px-2 py-1 rounded-full text-2xs font-bold border transition shrink-0 ${mastered ? "bg-emerald-500/25 text-emerald-300 border-emerald-400/40" : "bg-slate-800 text-slate-400 border-slate-600 hover:text-white"}">
             ${mastered ? "✅ 已熟練" : "☆ 標記熟練"}
           </button>
         </div>
 
-        <div class="text-xs font-bold text-amber-300">${item.zh}</div>
-        <div class="text-[11px] text-emerald-300/90 bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-500/20">💡 ${item.tip}</div>
+        <div class="text-sm font-bold text-amber-300">${item.zh}</div>
+        <div class="text-2xs text-emerald-300/90 bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-500/20">💡 ${item.tip}</div>
 
         <div class="space-y-1.5 pt-1">
           ${item.sentences.map((s, sIdx) => `
             <div class="p-2 rounded-xl bg-slate-900/75 border border-slate-700/60 space-y-0.5">
               <div class="flex items-start justify-between gap-2">
-                <p onclick="speakSentenceById(${item.id}, ${sIdx})" class="text-xs text-slate-100 hover:text-sky-300 cursor-pointer leading-snug font-medium">${sIdx + 1}. ${s.en}</p>
+                <p onclick="speakSentenceById(${item.id}, ${sIdx})" class="text-sm text-slate-100 hover:text-sky-300 cursor-pointer leading-relaxed font-medium">${sIdx + 1}. ${s.en}</p>
                 <button type="button" onclick="speakSentenceById(${item.id}, ${sIdx}, this)" aria-label="朗讀例句 ${sIdx + 1}"
-                  class="w-7 h-7 rounded-full bg-sky-600/80 hover:bg-sky-500 text-white text-[11px] flex items-center justify-center shrink-0 transition" title="朗讀此例句">🔊</button>
+                  class="w-7 h-7 rounded-full bg-sky-600/80 hover:bg-sky-500 text-white text-2xs flex items-center justify-center shrink-0 transition" title="朗讀此例句">🔊</button>
               </div>
-              <p class="text-[11px] text-slate-400">${s.zh}</p>
+              <p class="text-xs text-slate-400">${s.zh}</p>
             </div>
           `).join("")}
         </div>
@@ -1809,8 +1878,8 @@ function renderPracticeCard() {
   const badge = $("prac-mastery-badge");
   badge.textContent = mastered ? "✅ 已熟練" : "待熟練";
   badge.className = mastered
-    ? "px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[11px] font-bold"
-    : "px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-[11px]";
+    ? "px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-2xs font-bold"
+    : "px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 text-2xs";
 
   $("prac-back-word").textContent = `#${item.id} ${item.word} ${item.ipa}`;
   $("prac-back-zh").textContent = item.zh;
@@ -2091,7 +2160,7 @@ function showQuizReport() {
             <span class="font-bold text-white">#${w.id} ${w.word}</span>
             <span class="text-amber-300 ml-1.5">${w.zh}</span>
           </div>
-          <button type="button" onclick="speakWordById(${w.id}, null, this)" class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold shrink-0">🔊 發音</button>
+          <button type="button" onclick="speakWordById(${w.id}, null, this)" class="px-2 py-1 rounded-lg bg-sky-600 text-white text-2xs font-bold shrink-0">🔊 發音</button>
         </div>
       `;
     }).join("");
@@ -2319,6 +2388,7 @@ function setupKeyboard() {
       case "f": case "F": flipHero3DCard(); break;
       case "s": case "S": speakWordById(state.activeWordId); break;
       case "0": resetCameraOverview(); break;
+      case "a": case "A": cycleFontSize(); break;
       case "Escape": closeCharacterDialog(); break;
       default: return;
     }
@@ -2339,6 +2409,7 @@ function applyUrlParams() {
 }
 
 function init() {
+  applyFontLevel(store.get(FONT_STORE_KEY, "md"), true);
   $("total-count").textContent = TOTAL_WORDS;
   $("btn-quiz-all").textContent = `🎯 ${TOTAL_WORDS} 題全範圍總測驗`;
   $("teach-search").addEventListener("input", () => {

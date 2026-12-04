@@ -6,7 +6,7 @@
 @layer components {
   /* 視角／人物快捷膠囊 */
   .chip {
-    @apply px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-sky-600 text-[11px] font-semibold whitespace-nowrap transition shrink-0;
+    @apply px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-sky-600 text-xs font-semibold whitespace-nowrap transition shrink-0;
   }
   .chip-indigo { @apply bg-indigo-950/90 hover:bg-indigo-600 border border-indigo-400/30; }
   .chip-sky { @apply bg-sky-950/90 hover:bg-sky-600 border border-sky-400/30; }
@@ -15,19 +15,19 @@
 
   /* 學習面板分頁 */
   .tab-btn {
-    @apply flex-1 py-2 px-1.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-center gap-1 transition whitespace-nowrap;
+    @apply flex-1 py-2 px-1.5 rounded-xl text-sm font-bold text-slate-300 hover:bg-slate-800 flex items-center justify-center gap-1 transition whitespace-nowrap;
   }
   .tab-btn[aria-selected="true"] { @apply bg-sky-500 text-white shadow hover:bg-sky-500; }
 
   /* 單元篩選 */
   .unit-btn {
-    @apply py-1.5 px-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition;
+    @apply py-1.5 px-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition;
   }
   .unit-btn.is-active { @apply bg-sky-600 text-white font-bold hover:bg-sky-600; }
 
   /* 演練模式切換 */
   .mode-btn {
-    @apply py-1.5 px-2 rounded-lg text-xs font-bold text-slate-300 hover:bg-slate-800 transition;
+    @apply py-2 px-2 rounded-lg text-sm font-bold text-slate-300 hover:bg-slate-800 transition;
   }
   .mode-btn.is-active { @apply bg-indigo-600 text-white hover:bg-indigo-600; }
 
@@ -37,12 +37,12 @@
 
   /* 測驗選項 */
   .quiz-opt-btn {
-    @apply w-full text-left p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-xs sm:text-sm font-semibold text-slate-100 transition;
+    @apply w-full text-left p-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/70 text-sm sm:text-base font-semibold text-slate-100 transition;
   }
   .quiz-opt-btn:disabled { @apply cursor-default hover:bg-slate-800/90; }
   .quiz-opt-btn.is-correct { @apply bg-emerald-600 border-emerald-300 text-white hover:bg-emerald-600; }
   .quiz-opt-btn.is-wrong { @apply bg-rose-600 border-rose-300 text-white hover:bg-rose-600; }
   .quiz-speak-btn {
-    @apply p-3 rounded-xl bg-sky-600/30 hover:bg-sky-600 text-sky-200 hover:text-white text-xs shrink-0;
+    @apply p-3 rounded-xl bg-sky-600/30 hover:bg-sky-600 text-sky-200 hover:text-white text-sm shrink-0;
   }
 }
