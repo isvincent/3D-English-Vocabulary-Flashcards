@@ -1,0 +1,342 @@
+/* =========================================================================
+ * 3D 英文單字卡沉浸式學習園區 — 自訂樣式與 RWD 版面
+ *  ・≥ 768px：學習面板固定在右側，左下為單字資訊列
+ *  ・< 768px：學習面板變成底部抽屜（預設收合），對話框移到上方
+ *  ・橫向手機（高度 ≤ 520px）：壓縮間距、對話框改貼頂端
+ *  ・支援 iPhone 瀏海／Home Bar 安全區域 (safe-area-inset)
+ * ========================================================================= */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --edge: 12px;
+  --header-h: 60px;   /* 由 JS 依實際高度更新 */
+  --dock-h: 150px;    /* 由 JS 依實際高度更新 */
+  --hud-h: 56px;      /* 由 JS 依實際高度更新（手機抽屜高度） */
+  --hud-w: 430px;
+  --vh: 100vh;
+  color-scheme: dark;
+}
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; }
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  background: #0f172a;
+}
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+input, textarea, .select-text {
+  -webkit-user-select: text;
+  user-select: text;
+}
+button, [role="button"] { touch-action: manipulation; }
+[hidden] { display: none !important; }
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* ---------- 3D 畫布 ---------- */
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  z-index: 1;
+  cursor: grab;
+}
+#canvas-container.is-dragging { cursor: grabbing; }
+#canvas-container canvas { display: block; width: 100%; height: 100%; }
+
+/* ---------- 載入畫面 ---------- */
+#loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #1e293b 0%, #0f172a 70%);
+  transition: opacity .5s ease, visibility .5s ease;
+}
+#loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.loader-card { text-align: center; color: #cbd5e1; font-size: 14px; padding: 24px; }
+.loader-logo {
+  width: 64px; height: 64px; margin: 0 auto 18px;
+  border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 24px; color: #fff;
+  background: linear-gradient(135deg, #38bdf8, #4f46e5);
+  box-shadow: 0 10px 30px rgba(56, 189, 248, .35);
+}
+.spinner {
+  width: 34px; height: 34px; margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 3px solid rgba(148, 163, 184, .25);
+  border-top-color: #38bdf8;
+  animation: spin .9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.noscript-box {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: #0f172a; color: #fff; padding: 24px; text-align: center;
+}
+
+/* ---------- 捲軸 ---------- */
+.custom-scroll { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.45) transparent; }
+.custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.25); border-radius: 999px; }
+.custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+.custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.75); }
+
+/* ---------- 玻璃擬態 ---------- */
+.glass-panel {
+  background: rgba(15, 23, 42, 0.78);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.glass-card {
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.glass-card:hover { border-color: rgba(56, 189, 248, 0.5); background: rgba(30, 41, 59, 0.9); }
+.glass-card.is-active { border-color: rgba(56, 189, 248, 0.75); box-shadow: 0 0 0 1px rgba(56,189,248,.35) inset; }
+
+/* ---------- 翻轉卡 ---------- */
+.flip-perspective { perspective: 1100px; }
+.prac-card { height: 14rem; }
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-style: preserve-3d;
+}
+.flip-inner.is-flipped { transform: rotateY(180deg); }
+.flip-face {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 1rem;
+}
+.flip-back { transform: rotateY(180deg); }
+
+/* ---------- 發音中動畫 ---------- */
+@keyframes soundWave {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.speaking-active {
+  animation: soundWave 0.65s infinite ease-in-out;
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+}
+
+/* ---------- 3D 角色名牌 ---------- */
+.char-badge {
+  position: fixed;
+  left: 0; top: 0;
+  pointer-events: auto;
+  transition: opacity 0.2s ease;
+  will-change: transform;
+}
+
+/* ---------- 提示訊息 ---------- */
+#toast-box {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  top: calc(var(--safe-t) + var(--header-h) + 18px);
+  max-width: calc(100vw - 24px);
+  transform: translate(-50%, -6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+#toast-box.show { opacity: 1; transform: translate(-50%, 0); }
+#toast-box.show.has-action { pointer-events: auto; }
+
+/* =========================================================================
+ * 版面：桌機／平板（≥ 768px）
+ * ========================================================================= */
+#topbar {
+  position: fixed;
+  z-index: 30;
+  top: calc(var(--safe-t) + 8px);
+  left: calc(var(--safe-l) + var(--edge));
+  right: calc(var(--safe-r) + var(--edge));
+}
+
+#learning-hud {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  top: calc(var(--safe-t) + var(--header-h) + 16px);
+  right: calc(var(--safe-r) + var(--edge));
+  width: var(--hud-w);
+  max-height: calc(var(--vh) - var(--safe-t) - var(--header-h) - 16px - var(--safe-b) - var(--edge));
+}
+#hud-head { border-radius: 1rem 1rem 0 0; flex: 0 0 auto; }
+#hud-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 0 0 1rem 1rem;
+  border-top: 0;
+}
+body.hud-collapsed #hud-body { display: none; }
+body.hud-collapsed #hud-head { border-radius: 1rem; }
+
+#dock {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  left: calc(var(--safe-l) + var(--edge));
+  bottom: calc(var(--safe-b) + var(--edge));
+  width: min(28rem, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
+  transition: opacity .25s ease, transform .25s ease, visibility .25s;
+}
+body.hud-collapsed #dock { width: min(28rem, calc(100vw - var(--edge) * 2 - var(--safe-l) - var(--safe-r))); }
+
+#character-dialog {
+  position: fixed;
+  z-index: 30;
+  left: calc(var(--safe-l) + var(--edge));
+  bottom: calc(var(--safe-b) + var(--dock-h) + var(--edge) * 2);
+  width: min(410px, calc(100vw - var(--hud-w) - var(--edge) * 3 - var(--safe-l) - var(--safe-r)));
+  max-height: calc(var(--vh) - var(--header-h) - var(--dock-h) - var(--safe-t) - var(--safe-b) - 48px);
+  overflow-y: auto;
+}
+body.hud-collapsed #character-dialog { width: min(410px, calc(100vw - var(--edge) * 2)); }
+
+/* 平板 */
+@media (min-width: 768px) and (max-width: 1023px) {
+  :root { --hud-w: 360px; }
+}
+/* 大螢幕 */
+@media (min-width: 1440px) {
+  :root { --hud-w: 460px; }
+}
+
+/* =========================================================================
+ * 版面：手機直向（< 768px）— 底部抽屜
+ * ========================================================================= */
+@media (max-width: 767px) {
+  :root { --edge: 8px; }
+
+  #learning-hud {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: calc(var(--vh) - var(--safe-t) - var(--header-h) - 20px);
+  }
+  #hud-head {
+    position: relative;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding-top: 14px;
+    padding-left: calc(var(--safe-l) + 8px);
+    padding-right: calc(var(--safe-r) + 8px);
+    border-bottom-width: 0;
+  }
+  #hud-head::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, .55);
+  }
+  body.hud-collapsed #hud-head { padding-bottom: calc(var(--safe-b) + 8px); }
+  #hud-body {
+    border-radius: 0;
+    max-height: 64vh;
+    padding-bottom: calc(var(--safe-b) + 14px);
+    padding-left: calc(var(--safe-l) + 12px);
+    padding-right: calc(var(--safe-r) + 12px);
+  }
+
+  #dock,
+  body.hud-collapsed #dock {
+    left: calc(var(--safe-l) + var(--edge));
+    right: calc(var(--safe-r) + var(--edge));
+    width: auto;
+    bottom: calc(var(--hud-h) + var(--edge));
+  }
+  body:not(.hud-collapsed) #dock {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px);
+    pointer-events: none;
+  }
+
+  #character-dialog,
+  body.hud-collapsed #character-dialog {
+    top: calc(var(--safe-t) + var(--header-h) + 14px);
+    bottom: auto;
+    left: calc(var(--safe-l) + var(--edge));
+    right: calc(var(--safe-r) + var(--edge));
+    width: auto;
+    max-height: calc(var(--vh) - var(--safe-t) - var(--header-h) - var(--hud-h) - 32px);
+  }
+
+  .prac-card { height: 13rem; }
+}
+
+/* =========================================================================
+ * 版面：橫向手機／矮視窗（高度 ≤ 520px）
+ * ========================================================================= */
+@media (max-height: 520px) and (min-width: 768px) {
+  :root { --edge: 8px; --hud-w: min(360px, 44vw); }
+  #topbar { top: calc(var(--safe-t) + 6px); }
+  #character-dialog,
+  body.hud-collapsed #character-dialog {
+    top: calc(var(--safe-t) + var(--header-h) + 12px);
+    bottom: auto;
+    max-height: calc(var(--vh) - var(--safe-t) - var(--header-h) - var(--dock-h) - 36px);
+    padding: 12px;
+  }
+  .dock-presets { padding: 6px; gap: 4px; }
+  .prac-card { height: 11.5rem; }
+}
+
+/* ---------- 減少動態效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

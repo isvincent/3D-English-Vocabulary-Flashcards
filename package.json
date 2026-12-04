@@ -1,0 +1,15 @@
+{
+  "name": "vocab-3d-academy",
+  "version": "2.0.0",
+  "private": true,
+  "description": "3D 英文單字卡沉浸式學習園區（Three.js + PWA）",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/tailwind.input.css -o ./css/tailwind.css --minify",
+    "watch:css": "tailwindcss -i ./src/tailwind.input.css -o ./css/tailwind.css --watch",
+    "icons": "python tools/make_icons.py",
+    "serve": "npx --yes serve -l 8080 ."
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
